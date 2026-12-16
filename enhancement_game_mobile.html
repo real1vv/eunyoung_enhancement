@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>강화 시뮬레이터 (모바일)</title>
+<title>은영 강화하기!(모바일)</title>
 <style>
   * {
     box-sizing: border-box;
@@ -142,7 +142,7 @@ function scrollBottom() {
   terminal.scrollTop = terminal.scrollHeight;
 }
 
-async function cp(text, colorClass = 'c-red', delaySec = 0.04) {
+async function cp(text, colorClass = 'c-red', delaySec = 0.08) {
   const span = document.createElement('span');
   if (colorClass) span.className = colorClass;
   terminal.appendChild(span);
@@ -213,7 +213,7 @@ function waitForInput(allowNo = true) {
   });
 }
 
-async function ask(text, colorClass = 'c-red', delaySec = 0.04, allowNo = true) {
+async function ask(text, colorClass = 'c-red', delaySec = 0.08, allowNo = true) {
   await cp(text, colorClass, delaySec);
   return await waitForInput(allowNo);
 }
@@ -304,7 +304,7 @@ function buildMatrices() {
 }
 
 async function randint(prob, d, e) {
-  const a = await ask("강화하시겠습니까? 종료하고 싶으시면 n을 입력해주세요. (y/n)\n", "c-red", 0.04, true);
+  const a = await ask("강화하시겠습니까? 종료하고 싶으시면 n을 입력해주세요. (y/n)\n", "c-red", 0.08, true);
   if (a.toLowerCase() !== "n") {
     if (Math.random() < prob) {
       await renderGrid(d, Colors);
@@ -320,100 +320,100 @@ async function randint(prob, d, e) {
 async function main() {
   let power = 0;
   const { d, e, f } = buildMatrices();
-  await ask("김은영을 강화시키십시오!\n", "c-red", 0.05, false);
+  await ask("김은영을 강화시키십시오!\n", "c-red", 0.1, false);
   appendNewline();
 
   while (true) {
     if (power === 0) {
       const a = await randint(1, d, e);
       if (a === null) {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       }
       power += 1;
-      await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+      await cp("강화에 성공하셨습니다!\n", "c-green", 0.1);
       appendNewline();
     }
     if (power === 1) {
-      await cp("커먼 은영!(1강)\n", "c-red", 0.08);
+      await cp("커먼 은영!(1강)\n", "c-red", 0.1);
       appendNewline();
       const a = await randint(0.5, d, e);
       if (a === null) {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       } else if (a === true) {
-        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.1);
         appendNewline();
         power += 1;
       } else {
-        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.1);
       }
       appendNewline();
     }
     if (power === 2) {
-      await cp("청소하는 은영!(2강)\n", "c-green", 0.1);
+      await cp("청소하는 은영!(2강)\n", "c-green", 0.15);
       appendNewline();
       const a = await randint(0.25, d, e);
       if (a === null) {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       } else if (a === true) {
-        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.1);
         appendNewline();
         power += 1;
       } else {
-        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.1);
         appendNewline();
       }
     }
     if (power === 3) {
-      await cp("유혹하는 은영!(3강)\n", "c-yellow", 0.12);
+      await cp("유혹하는 은영!(3강)\n", "c-yellow", 0.15);
       appendNewline();
       const a = await randint(0.2, d, e);
       if (a === null) {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       } else if (a === true) {
-        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.1);
         appendNewline();
         power += 1;
       } else if ((await randint(0.9, d, e)) === true) {
-        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.1);
         appendNewline();
       } else {
-        await cp("은영이 파괴됐습니다!\n", "c-red", 0.05);
+        await cp("은영이 파괴됐습니다!\n", "c-red", 0.1);
         appendNewline();
         power -= 1;
       }
     }
     if (power === 4) {
-      await cp("섹ㅅ한 은영!(4강)\n", "c-blue", 0.14);
+      await cp("섹ㅅ한 은영!(4강)\n", "c-blue", 0.2);
       appendNewline();
       const a = await randint(0.1, d, e);
       if (a === null) {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       } else if (a === true) {
         appendNewline();
         power += 1;
       } else if ((await randint(0.85, d, e)) === true) {
-        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.1);
       } else {
-        await cp("은영이 파괴됐습니다!\n", "c-red", 0.05);
+        await cp("은영이 파괴됐습니다!\n", "c-red", 0.1);
         appendNewline();
         power -= 1;
       }
     }
     if (power === 5) {
       await renderGrid(f, COLORS, 40);
-      await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+      await cp("강화에 성공하셨습니다!\n", "c-green", 0.1);
       appendNewline();
-      await cp("풀파워 각성은영(노무현 빙의모드)\n", "c-magenta", 0.15);
+      await cp("풀파워 각성은영(노무현 빙의모드)\n", "c-magenta", 0.25);
       appendNewline();
-      const b = await ask("종료하시겠습니까? (y/n)", "c-red", 0.05, true);
+      const b = await ask("종료하시겠습니까? (y/n)", "c-red", 0.1, true);
       appendNewline();
       if (b.toLowerCase() === "y") {
-        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        await cp("프로그램을 종료합니다...", "c-red", 0.1);
         break;
       }
     }
