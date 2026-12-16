@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>강화 시뮬레이터 (모바일)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background-color: #111;
+    color: #eee;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  #terminal {
+    background-color: #000;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 14px;
+    width: 100%;
+    max-width: 600px;
+    flex: 1;
+    overflow-y: auto;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: keep-all;
+    font-size: 15px;
+  }
+  .grid-container {
+    margin: 8px 0;
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .pixel-row {
+    display: flex;
+    height: 2.3vw;
+    max-height: 14px;
+    min-height: 7px;
+  }
+  .pixel {
+    width: 2.3vw;
+    max-width: 14px;
+    min-width: 7px;
+    height: 100%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  #controls {
+    margin-top: 12px;
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    gap: 10px;
+    padding-bottom: env(safe-area-inset-bottom, 4px);
+  }
+  button {
+    flex: 1;
+    background-color: #222;
+    color: #eee;
+    border: 1px solid #555;
+    padding: 16px 10px;
+    font-size: 17px;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #btn-yes:not(:disabled) {
+    background-color: #1f4e2a;
+    border-color: #3b8e4e;
+    color: #fff;
+  }
+  #btn-no:not(:disabled) {
+    background-color: #4e1f1f;
+    border-color: #8e3b3b;
+    color: #fff;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .c-red { color: #ff5555; }
+  .c-green { color: #55ff55; }
+  .c-yellow { color: #ffff55; }
+  .c-blue { color: #5599ff; }
+  .c-magenta { color: #ff55ff; }
+</style>
+</head>
+<body>
+
+<div id="terminal"></div>
+<div id="controls">
+  <button id="btn-yes" disabled>예 (y)</button>
+  <button id="btn-no" disabled>종료 (n)</button>
+</div>
+
+<script>
+const Colors = {
+  0: [250, 222, 178],
+  1: [222, 72, 145],
+  2: [224, 172, 105],
+  3: [246, 151, 197],
+  4: [239, 143, 138],
+  5: [239, 118, 112],
+  7: [231, 141, 131],
+  6: [237, 124, 179],
+  9: [236, 28, 129]
+};
+
+const COLORS = {
+  0: [12, 104, 7],
+  1: [60, 160, 60],
+  2: [60, 160, 60],
+  4: [60, 160, 60],
+  5: [12, 104, 7],
+  7: [240, 200, 60],
+  8: [60, 160, 60],
+  9: [240, 200, 60]
+};
+
+const terminal = document.getElementById('terminal');
+const btnYes = document.getElementById('btn-yes');
+const btnNo = document.getElementById('btn-no');
+
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+function scrollBottom() {
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+async function cp(text, colorClass = 'c-red', delaySec = 0.04) {
+  const span = document.createElement('span');
+  if (colorClass) span.className = colorClass;
+  terminal.appendChild(span);
+  for (const ch of text) {
+    span.textContent += ch;
+    scrollBottom();
+    if (delaySec > 0) await sleep(delaySec * 1000);
+  }
+}
+
+function appendNewline() {
+  terminal.appendChild(document.createTextNode('\n'));
+  scrollBottom();
+}
+
+function renderGrid(grid, palette, rowDelayMs = 0) {
+  return new Promise(async resolve => {
+    const container = document.createElement('div');
+    container.className = 'grid-container';
+    terminal.appendChild(container);
+    for (const row of grid) {
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'pixel-row';
+      for (const c of row) {
+        const rgb = palette[c] || [0, 0, 0];
+        const px = document.createElement('span');
+        px.className = 'pixel';
+        px.style.backgroundColor = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+        rowDiv.appendChild(px);
+      }
+      container.appendChild(rowDiv);
+      scrollBottom();
+      if (rowDelayMs > 0) await sleep(rowDelayMs);
+    }
+    appendNewline();
+    resolve();
+  });
+}
+
+function waitForInput(allowNo = true) {
+  return new Promise(resolve => {
+    btnYes.disabled = false;
+    btnNo.disabled = !allowNo;
+
+    const cleanup = () => {
+      btnYes.disabled = true;
+      btnNo.disabled = true;
+      btnYes.onclick = null;
+      btnNo.onclick = null;
+      document.removeEventListener('keydown', onKey);
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Enter' || e.key.toLowerCase() === 'y') {
+        cleanup();
+        appendNewline();
+        resolve('y');
+      } else if (allowNo && e.key.toLowerCase() === 'n') {
+        cleanup();
+        appendNewline();
+        resolve('n');
+      }
+    };
+
+    btnYes.onclick = () => { cleanup(); appendNewline(); resolve('y'); };
+    btnNo.onclick = () => { cleanup(); appendNewline(); resolve('n'); };
+    document.addEventListener('keydown', onKey);
+  });
+}
+
+async function ask(text, colorClass = 'c-red', delaySec = 0.04, allowNo = true) {
+  await cp(text, colorClass, delaySec);
+  return await waitForInput(allowNo);
+}
+
+function buildMatrices() {
+  const d = [];
+  for (let y = 0; y < 19; y++) {
+    const row = [];
+    for (let x = 0; x < 19; x++) {
+      if (x === 9 && y === 6) row.push(9);
+      else if (x === 9 && y >= 9 && y <= 10) row.push(1);
+      else if ((x === 9 && y >= 7 && y <= 12) || (x >= 8 && x <= 10 && y >= 7 && y <= 11)) row.push(6);
+      else if ((x === 9 && y >= 5 && y <= 13) || (x >= 8 && x <= 10 && (y === 6 || y === 7 || y === 12)) || (x >= 7 && x <= 11 && y >= 8 && y <= 11)) row.push(3);
+      else row.push(0);
+    }
+    d.push(row);
+  }
+
+  const e = [];
+  for (let y = 0; y < 19; y++) {
+    const row = [];
+    for (let x = 0; x < 19; x++) {
+      if (x === 9 && y < 2) row.push(5);
+      else if ((x >= 8 && x <= 10 && y === 0) || (x >= 7 && x <= 11 && y === 1) || (x >= 6 && x <= 12 && y === 2) || (x >= 5 && x <= 13 && (y === 3 || y === 4))) row.push(4);
+      else if (x >= 6 && x <= 12 && (y === 5 || y === 6)) row.push(7);
+      else if ((x >= 6 && x <= 12 && y >= 5 && y <= 18) ||
+               ((x === 0 || x === 5 || x === 13 || x === 18) && y >= 15 && y <= 18) ||
+               ((x === 1 || x === 4 || x === 14 || x === 17) && y >= 14 && y <= 18) ||
+               ((x === 2 || x === 3 || x === 15 || x === 16) && y >= 13 && y <= 18)) row.push(2);
+      else row.push(0);
+    }
+    e.push(row);
+  }
+
+  const f = [];
+  for (let y = 0; y < 19; y++) {
+    const row = [];
+    for (let x = 0; x < 36; x++) {
+      if ((x > 14 && x < 18 && y === 0) || (x === 9 && y === 1) || (x === 15 && y === 4)
+        || (x === 18 && y === 4) || (x === 11 && y === 6) || (x === 14 && y > 5 && y < 11)
+        || (x === 19 && y === 6) || (x > 8 && x < 11 && y === 7) || (x === 12 && y === 7)
+        || (x === 16 && y === 7) || (x > 9 && x < 12 && y === 8) || (x === 20 && y === 8)
+        || (x === 13 && y === 9) || (x === 15 && y === 9) || (x === 10 && y === 10)
+        || (x === 14 && y === 10) || (x === 31 && y === 10) || (x > 13 && x < 16 && y === 12)
+        || (x === 12 && y === 14) || (x === 14 && y > 15 && y < 18) || (x === 16 && y === 17)) {
+        row.push(2);
+      } else if ((x === 11 && y === 5) || (x === 19 && y === 7) || (x === 15 && y === 10) || (x === 13 && y === 15)) {
+        row.push(1);
+      } else if ((x > 13 && x < 16 && y === 3) || (x === 17 && y === 3) || (x === 14 && y === 5)
+        || (x === 16 && y > 4 && y < 7) || (x === 18 && y === 5) || (x === 12 && y === 6)
+        || (x === 21 && y === 6) || (x === 13 && y === 7)
+        || (x === 16 && y === 8) || (x === 16 && y === 11) || (x === 14 && y === 13)) {
+        row.push(4);
+      } else if ((x === 16 && y === 3) || (x === 16 && y === 9) || (x === 1 && y === 12) || (x === 16 && y === 14)) {
+        row.push(9);
+      } else if ((x === 12 && y === 3) || (x === 18 && y === 3) || (x === 19 && y === 4)
+        || (x === 9 && y === 6) || (x === 12 && y === 8) || (x === 21 && y === 8)
+        || (x === 26 && y === 9) || (x === 11 && y === 10) || (x === 17 && y === 10)
+        || (x === 30 && y === 10) || (x === 17 && y === 13) || (x === 16 && y === 15)) {
+        row.push(0);
+      } else if ((x === 13 && y === 3) || (x === 17 && y === 5) || (x === 18 && y === 6)
+        || (x === 20 && y === 6) || (x === 21 && y === 7) || (x === 13 && y === 8)
+        || (x === 15 && y === 8) || (x === 13 && y === 10) || (x === 16 && y === 10)
+        || (x === 4 && y === 11) || (x === 15 && y === 11) || (x === 17 && y === 11)
+        || (x === 35 && y === 11) || (x === 0 && y === 13)) {
+        row.push(5);
+      } else if ((x > 9 && x < 23 && y === 1) || (x > 7 && x < 25 && y === 2) || (x > 6 && x < 26 && y === 3)
+        || (x > 6 && x < 10 && y === 4) || (x > 19 && x < 26 && y === 4) || (x > 6 && x < 10 && y === 5)
+        || (x > 11 && x < 14 && y === 5) || (x > 18 && x < 26 && y === 5) || (x === 8 && y === 6)
+        || (x === 13 && y === 6) || (x === 17 && y === 6) || (x > 21 && x < 26 && y === 6)
+        || (x > 16 && x < 19 && y === 7) || (x > 21 && x < 25 && y === 7) || (x > 16 && x < 20 && y === 8)
+        || (x > 21 && x < 25 && y === 8) || (x > 16 && x < 26 && y === 9) || (x === 12 && y === 10)
+        || (x > 17 && x < 30 && y === 10) || (x > 4 && x < 13 && y === 11) || (x > 20 && x < 35 && y === 11)
+        || (x > 1 && x < 13 && y === 12) || (x > 19 && x <= 35 && y === 12) || (x > 0 && x < 13 && y === 13)
+        || (x > 14 && x < 17 && y === 13) || (x > 18 && x <= 35 && y === 13) || (x >= 0 && x < 12 && y === 14)
+        || (x > 13 && x < 16 && y === 14) || (x > 17 && x <= 35 && y === 14) || (x >= 0 && x < 13 && y === 15)
+        || (x > 13 && x < 16 && y === 15) || (x > 16 && x <= 35 && y === 15) || (x >= 0 && x < 13 && y === 16)
+        || (x > 14 && x <= 35 && y === 16) || (x >= 0 && x < 14 && y === 17) || (x > 16 && x <= 35 && y === 17)
+        || (x >= 0 && x < 14 && y === 18) || (x > 15 && x <= 35 && y === 18)) {
+        row.push(8);
+      } else {
+        row.push(7);
+      }
+    }
+    f.push(row);
+  }
+  return { d, e, f };
+}
+
+async function randint(prob, d, e) {
+  const a = await ask("강화하시겠습니까? 종료하고 싶으시면 n을 입력해주세요. (y/n)\n", "c-red", 0.04, true);
+  if (a.toLowerCase() !== "n") {
+    if (Math.random() < prob) {
+      await renderGrid(d, Colors);
+      return true;
+    } else {
+      await renderGrid(e, Colors);
+      return false;
+    }
+  }
+  return null;
+}
+
+async function main() {
+  let power = 0;
+  const { d, e, f } = buildMatrices();
+  await ask("김은영을 강화시키십시오!\n", "c-red", 0.05, false);
+  appendNewline();
+
+  while (true) {
+    if (power === 0) {
+      const a = await randint(1, d, e);
+      if (a === null) {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      }
+      power += 1;
+      await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+      appendNewline();
+    }
+    if (power === 1) {
+      await cp("커먼 은영!(1강)\n", "c-red", 0.08);
+      appendNewline();
+      const a = await randint(0.5, d, e);
+      if (a === null) {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      } else if (a === true) {
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        appendNewline();
+        power += 1;
+      } else {
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+      }
+      appendNewline();
+    }
+    if (power === 2) {
+      await cp("청소하는 은영!(2강)\n", "c-green", 0.1);
+      appendNewline();
+      const a = await randint(0.25, d, e);
+      if (a === null) {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      } else if (a === true) {
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        appendNewline();
+        power += 1;
+      } else {
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        appendNewline();
+      }
+    }
+    if (power === 3) {
+      await cp("유혹하는 은영!(3강)\n", "c-yellow", 0.12);
+      appendNewline();
+      const a = await randint(0.2, d, e);
+      if (a === null) {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      } else if (a === true) {
+        await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+        appendNewline();
+        power += 1;
+      } else if ((await randint(0.9, d, e)) === true) {
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+        appendNewline();
+      } else {
+        await cp("은영이 파괴됐습니다!\n", "c-red", 0.05);
+        appendNewline();
+        power -= 1;
+      }
+    }
+    if (power === 4) {
+      await cp("섹ㅅ한 은영!(4강)\n", "c-blue", 0.14);
+      appendNewline();
+      const a = await randint(0.1, d, e);
+      if (a === null) {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      } else if (a === true) {
+        appendNewline();
+        power += 1;
+      } else if ((await randint(0.85, d, e)) === true) {
+        await cp("강화에 실패하셨습니다!\n", "c-red", 0.05);
+      } else {
+        await cp("은영이 파괴됐습니다!\n", "c-red", 0.05);
+        appendNewline();
+        power -= 1;
+      }
+    }
+    if (power === 5) {
+      await renderGrid(f, COLORS, 40);
+      await cp("강화에 성공하셨습니다!\n", "c-green", 0.05);
+      appendNewline();
+      await cp("풀파워 각성은영(노무현 빙의모드)\n", "c-magenta", 0.15);
+      appendNewline();
+      const b = await ask("종료하시겠습니까? (y/n)", "c-red", 0.05, true);
+      appendNewline();
+      if (b.toLowerCase() === "y") {
+        await cp("프로그램을 종료합니다...", "c-red", 0.05);
+        break;
+      }
+    }
+  }
+}
+
+main();
+</script>
+</body>
+</html>
